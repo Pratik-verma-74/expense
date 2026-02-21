@@ -1,0 +1,372 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MR Expense Tracker - Wolter Pharmaceutical</title>
+
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+
+<!-- jsPDF + AutoTable (Samsung Safe) -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.31/jspdf.plugin.autotable.min.js"></script>
+
+<!-- SheetJS -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+
+<style>
+body{background:#f4f6f9;font-size:14px;}
+.header-box{border-bottom:3px solid #0d6efd;padding:15px;}
+.company-name{font-weight:700;font-size:18px;}
+.totals-box{
+background:#e9f2ff;
+padding:15px;
+border-radius:10px;
+position:sticky;
+bottom:0;
+}
+footer{text-align:center;padding:15px;font-size:13px;color:#666;}
+</style>
+</head>
+<body>
+
+<div class="container my-4">
+
+<!-- HEADER -->
+<div class="header-box">
+<div class="company-name">Wolter Pharmaceutical Pvt. Ltd.</div>
+Office No. 507, 5th Floor, Gravity, Nr. Swaminarayan Family,<br>
+Opp. Sadguru Vatika, M.G. Road, Nikol-Ahmedabad-382350<br>
+Email: info@wolterpharmaceutical.com<br>
+Website: www.wolterpharmaceutical.com<br>
+CIN: U21001GJ2023PTC138983
+</div>
+
+<!-- USER DETAILS -->
+<div class="card mt-3 p-3">
+<div class="row g-3">
+<div class="col-md-4">
+<label>User Name (Optional)</label>
+<input type="text" id="userName" class="form-control">
+</div>
+<div class="col-md-4">
+<label>Month</label>
+<select id="month" class="form-control">
+<option>January</option><option>February</option>
+<option>March</option><option>April</option>
+<option>May</option><option>June</option>
+<option>July</option><option>August</option>
+<option>September</option><option>October</option>
+<option>November</option><option>December</option>
+</select>
+</div>
+<div class="col-md-4">
+<label>Year</label>
+<select id="year" class="form-control"></select>
+</div>
+</div>
+</div>
+
+<!-- FORM -->
+<div class="card mt-3 p-3">
+<div class="row g-3">
+
+<div class="col-md-2">
+<input type="date" id="date" class="form-control">
+</div>
+
+<div class="col-md-2">
+<input type="text" id="dayName" class="form-control" placeholder="Day" readonly>
+</div>
+
+<div class="col-md-2">
+<input type="text" id="tour" placeholder="Tour Planned" class="form-control">
+</div>
+
+<div class="col-md-2">
+<input type="text" id="area" placeholder="Working Area" class="form-control">
+</div>
+
+<div class="col-md-2">
+<input type="number" id="calls" placeholder="Doctor Calls" class="form-control">
+</div>
+
+<div class="col-md-2">
+<input type="number" id="totalKMInput" placeholder="Total KM" class="form-control">
+</div>
+
+<div class="col-md-2 mt-2">
+<input type="number" id="fare" placeholder="Fare ₹" class="form-control">
+</div>
+
+</div>
+
+<div class="mt-3">
+<button class="btn btn-primary" onclick="addData()">Submit</button>
+<button class="btn btn-secondary" onclick="clearForm()">Reset</button>
+<button class="btn btn-danger" onclick="clearAll()">Clear All</button>
+</div>
+</div>
+
+<!-- TABLE -->
+<div class="card mt-3 p-3">
+<div class="table-responsive">
+<table class="table table-bordered table-sm" id="dataTable">
+<thead class="table-primary">
+<tr>
+<th>Date</th>
+<th>Day</th>
+<th>Tour</th>
+<th>Area</th>
+<th>Calls</th>
+<th>Total KM</th>
+<th>Fare ₹</th>
+<th>Action</th>
+</tr>
+</thead>
+<tbody></tbody>
+</table>
+</div>
+</div>
+
+<!-- TOTALS -->
+<div class="totals-box mt-3">
+<b>Grand Totals</b><br>
+Total Doctor Calls: <span id="totalCalls">0</span><br>
+Total Kilometer: <span id="totalKM">0</span><br>
+Total Fare: ₹ <span id="totalFare">0</span>
+</div>
+
+<div class="mt-3">
+<button class="btn btn-success" onclick="exportPDF()">Download PDF</button>
+<button class="btn btn-warning" onclick="exportExcel()">Download Excel</button>
+</div>
+
+<footer>
+Created by pratik verma <a href="https://pratikportfollio.vercel.app/?sfnsn=wiwspwa" target="_blank">https://pratikportfollio.vercel.app/?sfnsn=wiwspwa</a>
+</footer>
+
+</div>
+
+<script>
+
+let data = JSON.parse(localStorage.getItem("mrData")) || [];
+
+/* Year Dropdown */
+for(let y=2023;y<=2035;y++){
+year.innerHTML+=`<option>${y}</option>`;
+}
+
+/* Auto Day Detection */
+date.addEventListener("change", function(){
+let selectedDate = new Date(this.value);
+let days = ["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"];
+dayName.value = days[selectedDate.getDay()];
+});
+
+function addData(){
+
+if(!date.value){
+alert("Please select date");
+return;
+}
+
+let entry = {
+date: date.value,
+day: dayName.value,
+tour: tour.value,
+area: area.value,
+calls: Number(calls.value)||0,
+totalKM: Number(totalKMInput.value)||0,
+fare: Number(fare.value)||0
+};
+
+data.push(entry);
+localStorage.setItem("mrData", JSON.stringify(data));
+renderTable();
+
+/* Auto next day */
+let nextDate = new Date(date.value);
+nextDate.setDate(nextDate.getDate()+1);
+date.value = nextDate.toISOString().split("T")[0];
+let days = ["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"];
+dayName.value = days[nextDate.getDay()];
+
+clearForm();
+}
+
+function renderTable(){
+let tbody=document.querySelector("#dataTable tbody");
+tbody.innerHTML="";
+let tCalls=0,tKM=0,tFare=0;
+
+data.forEach((d,i)=>{
+tCalls+=d.calls;
+tKM+=d.totalKM;
+tFare+=d.fare;
+
+tbody.innerHTML+=`
+<tr>
+<td>${d.date}</td>
+<td>${d.day}</td>
+<td>${d.tour}</td>
+<td>${d.area}</td>
+<td>${d.calls}</td>
+<td>${d.totalKM}</td>
+<td>₹ ${d.fare}</td>
+<td><button class="btn btn-sm btn-danger" onclick="deleteRow(${i})">Delete</button></td>
+</tr>`;
+});
+
+totalCalls.innerText=tCalls;
+totalKM.innerText=tKM;
+totalFare.innerText=tFare;
+}
+
+function deleteRow(i){
+if(confirm("Delete record?")){
+data.splice(i,1);
+localStorage.setItem("mrData",JSON.stringify(data));
+renderTable();
+}
+}
+
+function clearForm(){
+tour.value="";
+area.value="";
+calls.value="";
+totalKMInput.value="";
+fare.value="";
+}
+
+function clearAll(){
+if(confirm("Clear all data?")){
+data=[];
+localStorage.removeItem("mrData");
+renderTable();
+}
+}
+
+/* Samsung Safe PDF */
+function exportPDF(){
+
+const { jsPDF } = window.jspdf;
+const doc = new jsPDF({orientation:"portrait",unit:"mm",format:"a4"});
+
+/* ===== COMPANY HEADER ===== */
+
+doc.setFont("helvetica","bold");
+doc.setFontSize(14);
+doc.text("Wolter Pharmaceutical Pvt. Ltd.",105,15,{align:"center"});
+
+doc.setFont("helvetica","normal");
+doc.setFontSize(9);
+
+doc.text("Office No. 507, 5th Floor, Gravity, Nr. Swaminarayan Family,",105,22,{align:"center"});
+doc.text("Opp. Sadguru Vatika, M.G. Road, Nikol-Ahmedabad-382350",105,27,{align:"center"});
+doc.text("Email: info@wolterpharmaceutical.com",105,32,{align:"center"});
+doc.text("Website: www.wolterpharmaceutical.com",105,37,{align:"center"});
+doc.text("CIN: U21001GJ2023PTC138983",105,42,{align:"center"});
+
+/* ===== REPORT TITLE ===== */
+
+doc.setFontSize(11);
+doc.setFont("helvetica","bold");
+doc.text("MR Expense Report - "+month.value+" "+year.value,14,52);
+
+doc.setFont("helvetica","normal");
+doc.text("User: "+userName.value,14,58);
+
+/* ===== TABLE DATA ===== */
+
+let tableData=data.map(d=>[
+d.date,
+d.day || "",
+d.tour,
+d.area,
+d.calls,
+d.totalKM,
+"₹ "+d.fare
+]);
+
+doc.autoTable({
+startY:65,
+head:[["Date","Day","Tour","Area","Calls","Total KM","Fare"]],
+body:tableData,
+styles:{fontSize:8},
+theme:'grid',
+headStyles:{fillColor:[13,110,253]}
+});
+
+/* ===== TOTALS SECTION ===== */
+
+let finalY = doc.lastAutoTable.finalY + 10;
+
+doc.setFont("helvetica","bold");
+doc.setFontSize(10);
+
+doc.text("Total Doctor Calls: "+totalCalls.innerText,14,finalY);
+doc.text("Total Kilometer: "+totalKM.innerText,14,finalY+6);
+doc.text("Total Fare: ₹ "+totalFare.innerText,14,finalY+12);
+
+/* ===== FOOTER RIGHT CORNER ===== */
+
+doc.setFontSize(8);
+doc.setFont("helvetica","italic");
+doc.text(
+"Created by Pratik Verma",
+200,
+290,
+{align:"right"}
+);
+
+/* ===== SAMSUNG SAFE DOWNLOAD ===== */
+
+const blob = doc.output("blob");
+const url = URL.createObjectURL(blob);
+
+const a=document.createElement("a");
+a.href=url;
+a.download="MR_Expense_Report.pdf";
+document.body.appendChild(a);
+a.click();
+document.body.removeChild(a);
+
+URL.revokeObjectURL(url);
+}
+
+/* Excel Export */
+function exportExcel(){
+
+let exportData=data.map(d=>({
+Date:d.date,
+Day:d.day,
+Tour:d.tour,
+Area:d.area,
+Calls:d.calls,
+Total_KM:d.totalKM,
+Fare:d.fare
+}));
+
+exportData.push({
+Date:"TOTAL",
+Day:"",
+Tour:"",
+Area:"",
+Calls:totalCalls.innerText,
+Total_KM:totalKM.innerText,
+Fare:totalFare.innerText
+});
+
+let ws=XLSX.utils.json_to_sheet(exportData);
+let wb=XLSX.utils.book_new();
+XLSX.utils.book_append_sheet(wb,ws,"MR Report");
+
+XLSX.writeFile(wb,"MR_Expense_Report.xlsx");
+}
+
+renderTable();
+
+</script>
+</body>
+</html>
